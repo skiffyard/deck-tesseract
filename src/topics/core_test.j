@@ -120,20 +120,27 @@ func assertTesseract(e as TesseractError, reason as string) {
     testing.assertTrue(strings.startsWith($e.message, "tesseract: "));
 }
 
+# exits 0 while process $1 runs. `kill` is the shell's own: a slim image has no
+# such program. A zombie counts as gone: in a container whose first process
+# does not reap, a killed orphan stays one
+def const RUNNING as string init 'kill -0 "$1" 2>/dev/null || exit 1
+[ -r "/proc/$1/stat" ] || exit 0
+read -r stat < "/proc/$1/stat"
+case "${stat##*) }" in Z*) exit 1 ;; esac';
+
 /**
  * Whether a process is still running.
  *
  * @param pidFile {string} the file holding its pid
- * @return {bool} whether `kill -0` reaches it
+ * @return {bool} whether it runs, a zombie not counted
  */
 func alive(pidFile as string) {
     def pid as string init strings.trim(fs.readString($pidFile));
-    return os.run(["kill", "-0", $pid]).exitCode == 0;
+    return os.run(["sh", "-c", RUNNING, "sh", $pid]).exitCode == 0;
 }
 
 /**
- * Whether the process in a pid file is gone, polling for up to 2 s: a killed
- * child can stay a zombie for a moment, and `kill -0` still reaches it.
+ * Whether the process in a pid file is gone, polling for up to 2 s.
  *
  * @param pidFile {string} the file holding the pid
  * @return {bool} true once the process is gone
