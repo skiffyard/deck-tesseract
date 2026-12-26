@@ -1,0 +1,21 @@
+[package]
+name = "@skiffyard/tesseract"
+version = "0.1.0"
+description = "OCR through the Tesseract command line: plain text, words with boxes and confidences, hOCR, ALTO and searchable PDF"
+license = "LGPL-3.0-only"
+authors = ["mplx <mplx@jennifer-lang.dev>"]
+# The deck runs the `tesseract` program on this machine, so it needs `exec`.
+# No `net`, no `sql`. It writes image bytes and Tesseract's output files to a
+# private temporary directory through the `fs` library, which is not a
+# capability.
+capabilities = ["exec"]
+keywords = ["tesseract", "ocr", "hocr", "alto", "tsv", "pdf", "text-recognition"]
+
+[package.urls]
+deck = "https://raw.githubusercontent.com/skiffyard/deck-tesseract/main/deck.toml"
+homepage = "https://github.com/skiffyard/deck-tesseract"
+manual = "https://skiffyard.github.io/deck-tesseract/"
+
+# Only the default binary: `jennifer-tiny` has no `exec` capability.
+[engines]
+jennifer = ">=0.31.0"
