@@ -1,6 +1,6 @@
 [package]
 name = "@skiffyard/tesseract"
-version = "0.1.0"
+version = "0.2.0"
 description = "OCR through the Tesseract command line: plain text, words with boxes and confidences, hOCR, ALTO and searchable PDF"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
