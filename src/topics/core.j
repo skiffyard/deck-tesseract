@@ -335,6 +335,24 @@ func programPath(name as string) {
     fail("start", "cannot run " + shown($name) + ": not found on PATH");
 }
 
+/**
+ * A path as an absolute one naming the same file, for a program that runs
+ * in another directory. A path with a `..` part is not cleaned: after a
+ * symbolic link, `..` is the parent of the link's target.
+ *
+ * @param p {string} the path
+ * @return {string} the absolute path
+ */
+func absolute(p as string) {
+    if (path.isAbs($p)) {
+        return $p;
+    }
+    if (lists.contains(strings.split($p, "/"), "..")) {
+        return os.cwd() + "/" + $p;
+    }
+    return path.join(os.cwd(), $p);
+}
+
 # --- running it ------------------------------------------------------------
 
 /**
@@ -346,7 +364,7 @@ func programPath(name as string) {
  */
 func scratch() {
     try {
-        def d as string init fs.makeTempDir("", "jennifer-tesseract-");
+        def d as string init absolute(fs.makeTempDir("", "jennifer-tesseract-"));
         if ((fs.stat($d).mode & 0o777) != 0o700) {
             fs.chmod($d, 0o700);
         }
@@ -385,8 +403,8 @@ func outputCap(t as Tesseract) {
 }
 
 /**
- * Run the program with its streams in `<dir>/out/stdout` and `stderr`, as
- * a process group leader, waiting in growing slices (1 to 64 ms) until it
+ * Run the program in `<dir>/out`, with its streams in `stdout` and `stderr`
+ * there, as a process group leader, waiting in growing slices (1 to 64 ms) until it
  * ends, its deadline passes or a file in `<dir>/out` grows past the cap.
  * At the deadline, the cap or any error (a cancelled task too) the group
  * gets SIGTERM and then, after a grace period, SIGKILL; a normal exit
@@ -403,7 +421,7 @@ func outputCap(t as Tesseract) {
  */
 func execute(t as Tesseract, dir as string, args as list of string, input as bytes) {
     def program as string init programPath($t.program);
-    def argv as list of string init lists.concat([$program], $args);
+    def argv as list of string init lists.concat([absolute($program)], $args);
     def out as string init $dir + "/out";
     def p as os.Process;
     try {
@@ -412,6 +430,8 @@ func execute(t as Tesseract, dir as string, args as list of string, input as byt
             os.SpawnOptions{
                 stdout: $out + "/stdout",
                 stderr: $out + "/stderr",
+                dir: $out,
+                env: childEnv(),
                 group: true,
                 input: $input
             });
@@ -464,6 +484,21 @@ func execute(t as Tesseract, dir as string, args as list of string, input as byt
         stderr: fs.readBytes($out + "/stderr"),
         truncated: false
     };
+}
+
+/**
+ * What the program's environment changes: a relative `TESSDATA_PREFIX`
+ * becomes absolute, since the program runs in the scratch directory.
+ *
+ * @return {map of string to string} the variables to set
+ */
+func childEnv() {
+    def out as map of string to string init {};
+    def prefix as bytes init os.getEnvBytes("TESSDATA_PREFIX");
+    if (len($prefix) > 0 and $prefix[0] != 0x2F) {
+        $out["TESSDATA_PREFIX"] = absolute(os.getEnv("TESSDATA_PREFIX"));
+    }
+    return $out;
 }
 
 /**
@@ -559,7 +594,7 @@ func baseArgs(t as Tesseract) {
     if ($t.tessdata == "") {
         return [];
     }
-    return ["--tessdata-dir", $t.tessdata];
+    return ["--tessdata-dir", absolute($t.tessdata)];
 }
 
 /**

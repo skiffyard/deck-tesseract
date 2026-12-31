@@ -25,7 +25,9 @@ Not in scope:
   `stdin` with the bytes in `os.SpawnOptions.input` (M32.34), which keeps
   the deadline and the cap; nothing of the image is written to disk. hOCR
   names such an image `stdin`, as does ALTO from 5.x (4.1.1 leaves its
-  `fileName` empty). A caller's file goes to Tesseract as an absolute path.
+  `fileName` empty). A caller's file goes to Tesseract as an absolute path,
+  not cleaned when it has a `..` part: behind a symbolic link the cleaned path
+  is another file than the one whose signature was checked.
 - **The image is checked by its signature.** Tesseract (through Leptonica)
   reads a file it does not recognise as an image as a list of image file
   names, one per line, and opens those. Recorded on 4.1.1, 5.3.0 and 5.5.0:
@@ -38,7 +40,10 @@ Not in scope:
   `<base>.txt`, `.tsv`, `.hocr`, `.xml` (ALTO) and `.pdf` for the configs
   named on the command line, so one run renders every format asked for and
   stdout carries nothing the deck needs. Stdout and stderr go to files
-  there too, so one cap covers everything the run writes.
+  there too, and the program runs in that directory, so a file it writes
+  under a relative name (a debug image) counts against the cap and is removed.
+  The caller's relative paths (program, tessdata, image, `TESSDATA_PREFIX`,
+  `user_words_file`, `user_patterns_file`) are made absolute first.
 - **One run layer.** `execute` spawns the program as a process group leader
   (`os.spawn` with `group: true`) and waits in slices of 1 to 64 ms with
   `os.waitBytesTimeout`, checking the size of every file in the output
@@ -70,7 +75,8 @@ Not in scope:
   (`Could not set option`) and exits 0; the deck throws reason `"option"`.
   Variables the deck manages (`tessedit_pageseg_mode`,
   `tessedit_ocr_engine_mode`, the `tessedit_create_*` renderer switches)
-  and ones that write files (`debug_file`, `tessedit_write_images`) are
+  and ones that write files (`debug_file`, `tessedit_write_images`,
+  `tessedit_write_params_to_file`, `tessedit_dump_pageseg_images`) are
   refused.
 - **Options are a struct with declared defaults**, the optional last
   parameter of every OCR call (`Options{psm: 6}`, or left out), and the

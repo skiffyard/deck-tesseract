@@ -122,6 +122,72 @@ func testAnImageFileIsPassedWhereItIs() {
     testing.assertEqual(calls($d)[0][4..], ["txt"]);
 }
 
+/**
+ * An absolute path as a relative one that leaves the current directory.
+ *
+ * @param p {string} the path
+ * @return {string} the relative path
+ */
+func relative(p as string) {
+    return strings.replicate("../", 40) + $p[1..];
+}
+
+func testTheImageCheckedIsTheImageRead() {
+    # link -> real/sub, so link/../img.png is real/img.png, not img.png
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    pages($d, "55");
+    fs.mkdirAll($d + "/real/sub");
+    os.run(["ln", "-s", "real/sub", $d + "/link"]);
+    fs.writeBytes($d + "/real/img.png", record(IMAGE_PNG));
+    fs.writeString($d + "/img.png", "/etc/hostname\n");
+    text(fake($d), imageFile(relative($d + "/link/../img.png")));
+    testing.assertTrue(fs.readBytes($d + "/image.seen") == record(IMAGE_PNG));
+}
+
+func testTheProgramRunsInTheScratchDirectory() {
+    def d as string init fakeDir();
+    defer fs.removeAll($d);
+    pages($d, "55");
+    fs.writeBytes($d + "/scan.png", record(IMAGE_PNG));
+    # program, tessdata, image and TESSDATA_PREFIX still name the same files
+    def t as Tesseract init fake($d);
+    $t.program = relative($d + "/bin/tesseract");
+    $t.tessdata = relative($d + "/bin");
+    def saved as string init os.getEnv("TESSDATA_PREFIX");
+    def had as bool init os.hasEnv("TESSDATA_PREFIX");
+    os.setEnv("TESSDATA_PREFIX", relative($d + "/bin"));
+    def seen as string init "";
+    def failed as string init "";
+    try {
+        $seen = text($t, imageFile(relative($d + "/scan.png")));
+    } catch (e) {
+        $failed = $e.message;
+    }
+    if ($had) {
+        os.setEnv("TESSDATA_PREFIX", $saved);
+    } else {
+        os.unsetEnv("TESSDATA_PREFIX");
+    }
+    testing.assertEqual($failed, "");
+    testing.assertEqual($seen, recorded(TEXT_V55));
+    def argv as list of string init calls($d)[0];
+    testing.assertEqual($argv[1], os.cwd() + "/" + relative($d + "/bin"));
+    testing.assertEqual(fs.readString($d + "/prefix.seen"), $argv[1]);
+    testing.assertTrue(strings.endsWith(
+        strings.trim(fs.readString($d + "/cwd.seen")),
+        path.dir($argv[3])));
+    # a file written by a relative name counts against the cap and is removed
+    fs.writeString($d + "/stray", "5000");
+    $t.maxOutput = 4000;
+    try {
+        text($t, imageFile($d + "/scan.png"));
+        missed("a stray file past the cap");
+    } catch (e) {
+        testing.assertEqual($e.kind, "limit");
+    }
+}
+
 func testEachFormatHasItsCall() {
     def d as string init fakeDir();
     defer fs.removeAll($d);

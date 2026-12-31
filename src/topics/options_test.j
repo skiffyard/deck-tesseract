@@ -73,13 +73,15 @@ func badOptions(i as int) {
         when 14 { $o.variables = {"page_separator": "a\u0000b"}; }
         when 15 { $o.variables = {"x": strings.replicate("y", MAX_VARIABLE_VALUE + 1)}; }
         when 16 { $o.variables = {strings.replicate("x", MAX_VARIABLE_NAME + 1): "1"}; }
+        when 17 { $o.variables = {"tessedit_write_params_to_file": "/tmp/x"}; }
+        when 18 { $o.variables = {"tessedit_dump_pageseg_images": "1"}; }
         else { $o.variables = {"": "1"}; }
     }
     return $o;
 }
 
 func testCheckOptionsRefusesEveryBrokenField() {
-    for (def i in 0..18) {
+    for (def i in 0..20) {
         try {
             checkOptions(badOptions($i));
             missed("options " + convert.toString($i));
@@ -196,4 +198,23 @@ func testImageArgIsAbsoluteOrStdin() {
     testing.assertEqual(imageArg(imageFile("stdin")), path.join(os.cwd(), "stdin"));
     testing.assertEqual(imageArg(imageFile("-")), path.join(os.cwd(), "-"));
     testing.assertEqual(imageArg(imageBytes(record(IMAGE_PNG))), "stdin");
+    testing.assertEqual(imageArg(imageFile("./a//b.png")), path.join(os.cwd(), "a/b.png"));
+    # behind a link, a/../b.png is not b.png
+    testing.assertEqual(imageArg(imageFile("a/../b.png")), os.cwd() + "/a/../b.png");
+}
+
+func testFileVariablesAreAbsolute() {
+    def o as Options init Options{
+        variables: {"user_words_file": "w.txt", "user_patterns_file": "", "page_separator": "a"}
+    };
+    testing.assertEqual(
+        optionArgs($o),
+        [
+            "-c",
+            "page_separator=a",
+            "-c",
+            "user_patterns_file=",
+            "-c",
+            "user_words_file=" + path.join(os.cwd(), "w.txt")
+        ]);
 }

@@ -22,10 +22,15 @@ def const MAX_VARIABLE_VALUE as int init 4096;
 # variables the deck sets itself or that write files of their own
 def const MANAGED_VARIABLES as list of string init [
     "debug_file",
+    "tessedit_dump_pageseg_images",
     "tessedit_ocr_engine_mode",
     "tessedit_pageseg_mode",
-    "tessedit_write_images"
+    "tessedit_write_images",
+    "tessedit_write_params_to_file"
 ];
+
+# variables that name a file Tesseract reads
+def const FILE_VARIABLES as list of string init ["user_patterns_file", "user_words_file"];
 
 # the prefix of the variables that turn output renderers on and off
 def const RENDERER_PREFIX as string init "tessedit_create_";
@@ -52,7 +57,8 @@ def const ENGINES as map of string to string init {
  *   `"combined"` (2), `"default"` (3), or `""` to leave it out
  * @field dpi {int} the image resolution for `--dpi`, `MIN_DPI` to `MAX_DPI`; 0 for the one the
  *   image records
- * @field variables {map of string to string} `-c name=value` settings, passed in name order
+ * @field variables {map of string to string} `-c name=value` settings, passed in name order; a
+ *   relative path in `user_words_file` or `user_patterns_file` is taken from the current directory
  * @example
  *   def o as tesseract.Options init tesseract.Options{languages: ["eng", "deu"], psm: 6};
  */
@@ -187,7 +193,11 @@ func optionArgs(o as Options) {
         $out = lists.concat($out, ["--dpi", convert.toString($o.dpi)]);
     }
     for (def name in lists.sort(maps.keys($o.variables))) {
-        $out = lists.concat($out, ["-c", $name + "=" + $o.variables[$name]]);
+        def value as string init $o.variables[$name];
+        if ($value != "" and lists.contains(FILE_VARIABLES, $name)) {
+            $value = absolute($value);
+        }
+        $out = lists.concat($out, ["-c", $name + "=" + $value]);
     }
     return $out;
 }
@@ -347,8 +357,5 @@ func imageArg(img as Image) {
     if ($img.path == "") {
         return "stdin";
     }
-    if (path.isAbs($img.path)) {
-        return $img.path;
-    }
-    return path.join(os.cwd(), $img.path);
+    return absolute($img.path);
 }

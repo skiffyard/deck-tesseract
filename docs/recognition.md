@@ -44,7 +44,10 @@ Refused variables, reason `"input"`:
 |---|---|
 | `tessedit_pageseg_mode`, `tessedit_ocr_engine_mode` | `psm`, `engine` |
 | `tessedit_create_*` | the formats of `recognize` |
-| `debug_file`, `tessedit_write_images` | none: they write files of their own |
+| `debug_file`, `tessedit_write_images`, `tessedit_write_params_to_file`, `tessedit_dump_pageseg_images` | none: they write files of their own |
+
+Tesseract runs in a scratch directory; a relative path in `user_words_file` or
+`user_patterns_file` is taken from the program's current directory.
 
 A language must be among the settings' `languages` (reason `"language"`
 before the run). A variable Tesseract does not know is reason `"option"`:

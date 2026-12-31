@@ -27,6 +27,9 @@ def const FAKE_TESSERACT as string init '#!/bin/sh
 # A stand-in for tesseract in the tests of @skiffyard/tesseract.
 dir="${FAKE_TESSERACT_DIR:?FAKE_TESSERACT_DIR is not set}"
 { for a in "$@"; do printf "%s\n" "$a"; done; printf -- "----\n"; } >>"$dir/argv.log"
+pwd >"$dir/cwd.seen"
+printf "%s" "$TESSDATA_PREFIX" >"$dir/prefix.seen"
+if [ -e "$dir/stray" ]; then head -c "$(cat "$dir/stray")" /dev/zero >stray.tif; fi
 key=ocr
 for a in "$@"; do
     case "$a" in
